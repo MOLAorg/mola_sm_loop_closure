@@ -753,6 +753,38 @@ void SimplemapLoopClosure::process(mrpt::maps::CSimpleMap& sm)
 
 namespace
 {
+// The frame bounding box in a keyframe's metadata comment, if it has one.
+// Comments that are not a YAML map, or lack the keys, are skipped.
+std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_metadata_bbox(
+    const mrpt::obs::CSensoryFrame& sf)
+{
+    for (const auto& obs : sf)
+    {
+        const auto oc = std::dynamic_pointer_cast<const mrpt::obs::CObservationComment>(obs);
+        if (!oc)
+        {
+            continue;
+        }
+        mrpt::containers::yaml yml;
+        try
+        {
+            yml = mrpt::containers::yaml::FromText(oc->text);
+        }
+        catch (const std::exception&)
+        {
+            continue;
+        }
+        if (!yml.isMap() || !yml.has("frame_bbox_min") || !yml.has("frame_bbox_max"))
+        {
+            continue;
+        }
+        return std::make_pair(
+            mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>()),
+            mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>()));
+    }
+    return std::nullopt;
+}
+
 void make_pose_planar(mrpt::poses::CPose3D& p)
 {
     p.z(0);
@@ -798,7 +830,8 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
     // Insert all observations in this submap:
 
     std::optional<mrpt::math::TBoundingBox> bbox;
-    size_t                                  gnssCount = 0;
+    bool                                    bboxFromAllKeyframes = true;
+    size_t                                  gnssCount            = 0;
     mrpt::maps::CSimpleMap                  subSM;  // aux SM for this submap
 
     for (const auto& id : submap.kf_ids)
@@ -812,13 +845,11 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
 
         subSM.insert(relPdf, sf, twist);
 
-        // process metadata as embedded YAML "observation":
-        if (auto oc = sf->getObservationByClass<mrpt::obs::CObservationComment>(); oc)
+        // process metadata as embedded YAML "observation". The bounding box is
+        // optional: keyframe metadata may hold only other keys.
+        if (const auto frameBbox = keyframe_metadata_bbox(*sf); frameBbox)
         {
-            auto yml = mrpt::containers::yaml::FromText(oc->text);
-
-            auto pMin = mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>());
-            auto pMax = mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>());
+            const auto& [pMin, pMax] = *frameBbox;
 
             // transform bbox and extend bbox in local submap coordinates:
             const auto p = keyframe_relative_pose_in_simplemap(id, refFrameId);
@@ -835,6 +866,10 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
                 bbox->updateWithPoint(pMaxLoc);
             }
         }
+        else
+        {
+            bboxFromAllKeyframes = false;
+        }
 
         // Process GNSS?
         if (auto oG = sf->getObservationByClass<mrpt::obs::CObservationGPS>(); oG)
@@ -843,6 +878,12 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
         }
 
     }  // for each keyframe
+
+    // A box from only some keyframes would be too small: use the points instead.
+    if (!bboxFromAllKeyframes)
+    {
+        bbox.reset();
+    }
 
     // Try to generate geo-referencing data:
     if (params_.use_gnss && gnssCount > 2)
