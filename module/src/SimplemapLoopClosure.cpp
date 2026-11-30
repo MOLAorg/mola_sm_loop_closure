@@ -800,6 +800,19 @@ std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_me
         mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>()));
 }
 
+// Boxes of 2D LiDAR maps have no height: give them some, so they can overlap.
+// Returns true if the box was enlarged.
+bool enlarge_flat_bbox(mrpt::math::TBoundingBox& bbox)
+{
+    if (std::abs(bbox.max.z - bbox.min.z) >= 0.10)
+    {
+        return false;
+    }
+    bbox.max.z += 2.0;
+    bbox.min.z -= 2.0;
+    return true;
+}
+
 void make_pose_planar(mrpt::poses::CPose3D& p)
 {
     p.z(0);
@@ -1012,10 +1025,8 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
     }
 
     // Fix zero-volume calculations for 2D lidar maps:
-    if (bbox && std::abs(bbox->max.z - bbox->min.z) < 0.10)
+    if (bbox && enlarge_flat_bbox(*bbox))
     {
-        bbox->max.z += 2.0;
-        bbox->min.z -= 2.0;
         MRPT_LOG_DEBUG("[build_submap_from_kfs_into] Enlarging 2D bbox");
         submap.bbox = *bbox;
     }
@@ -2111,8 +2122,13 @@ mp2p_icp::metric_map_t::Ptr SimplemapLoopClosure::impl_get_submap_local_map(cons
         THROW_EXCEPTION_FMT("no map bbox (!): %s", debugInfo.str().c_str());
     }
 
-    submap.bbox.min   = theBBox->min.cast<double>();
-    submap.bbox.max   = theBBox->max.cast<double>();
+    submap.bbox.min = theBBox->min.cast<double>();
+    submap.bbox.max = theBBox->max.cast<double>();
+    // Same as for boxes from the keyframe metadata:
+    if (enlarge_flat_bbox(submap.bbox))
+    {
+        MRPT_LOG_DEBUG("Enlarging 2D bbox");
+    }
     submap.bbox_ready = true;
 
     MRPT_LOG_DEBUG_STREAM("Done. Submap metric map: " << debugInfo.str());
