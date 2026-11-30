@@ -753,6 +753,66 @@ void SimplemapLoopClosure::process(mrpt::maps::CSimpleMap& sm)
 
 namespace
 {
+// The frame bounding box in a keyframe's metadata comment, if it has one.
+// The comment labelled "metadata" is used; maps from before that label read
+// the first comment of any label. A comment that is not a YAML map, or lacks
+// the keys, gives no box.
+std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_metadata_bbox(
+    const mrpt::obs::CSensoryFrame& sf)
+{
+    std::shared_ptr<const mrpt::obs::CObservationComment> metadata;
+    for (const auto& obs : sf)
+    {
+        const auto oc = std::dynamic_pointer_cast<const mrpt::obs::CObservationComment>(obs);
+        if (!oc)
+        {
+            continue;
+        }
+        if (oc->sensorLabel == "metadata")
+        {
+            metadata = oc;
+            break;
+        }
+        if (!metadata)
+        {
+            metadata = oc;
+        }
+    }
+    if (!metadata)
+    {
+        return std::nullopt;
+    }
+    mrpt::containers::yaml yml;
+    try
+    {
+        yml = mrpt::containers::yaml::FromText(metadata->text);
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
+    if (!yml.isMap() || !yml.has("frame_bbox_min") || !yml.has("frame_bbox_max"))
+    {
+        return std::nullopt;
+    }
+    return std::make_pair(
+        mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>()),
+        mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>()));
+}
+
+// Boxes of 2D LiDAR maps have no height: give them some, so they can overlap.
+// Returns true if the box was enlarged.
+bool enlarge_flat_bbox(mrpt::math::TBoundingBox& bbox)
+{
+    if (std::abs(bbox.max.z - bbox.min.z) >= 0.10)
+    {
+        return false;
+    }
+    bbox.max.z += 2.0;
+    bbox.min.z -= 2.0;
+    return true;
+}
+
 void make_pose_planar(mrpt::poses::CPose3D& p)
 {
     p.z(0);
@@ -798,7 +858,8 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
     // Insert all observations in this submap:
 
     std::optional<mrpt::math::TBoundingBox> bbox;
-    size_t                                  gnssCount = 0;
+    bool                                    bboxFromAllKeyframes = true;
+    size_t                                  gnssCount            = 0;
     mrpt::maps::CSimpleMap                  subSM;  // aux SM for this submap
 
     for (const auto& id : submap.kf_ids)
@@ -812,13 +873,11 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
 
         subSM.insert(relPdf, sf, twist);
 
-        // process metadata as embedded YAML "observation":
-        if (auto oc = sf->getObservationByClass<mrpt::obs::CObservationComment>(); oc)
+        // process metadata as embedded YAML "observation". The bounding box is
+        // optional: keyframe metadata may hold only other keys.
+        if (const auto frameBbox = keyframe_metadata_bbox(*sf); frameBbox)
         {
-            auto yml = mrpt::containers::yaml::FromText(oc->text);
-
-            auto pMin = mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>());
-            auto pMax = mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>());
+            const auto& [pMin, pMax] = *frameBbox;
 
             // transform bbox and extend bbox in local submap coordinates:
             const auto p = keyframe_relative_pose_in_simplemap(id, refFrameId);
@@ -835,6 +894,10 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
                 bbox->updateWithPoint(pMaxLoc);
             }
         }
+        else
+        {
+            bboxFromAllKeyframes = false;
+        }
 
         // Process GNSS?
         if (auto oG = sf->getObservationByClass<mrpt::obs::CObservationGPS>(); oG)
@@ -843,6 +906,12 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
         }
 
     }  // for each keyframe
+
+    // A box from only some keyframes would be too small: use the points instead.
+    if (!bboxFromAllKeyframes)
+    {
+        bbox.reset();
+    }
 
     // Try to generate geo-referencing data:
     if (params_.use_gnss && gnssCount > 2)
@@ -956,10 +1025,8 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
     }
 
     // Fix zero-volume calculations for 2D lidar maps:
-    if (bbox && std::abs(bbox->max.z - bbox->min.z) < 0.10)
+    if (bbox && enlarge_flat_bbox(*bbox))
     {
-        bbox->max.z += 2.0;
-        bbox->min.z -= 2.0;
         MRPT_LOG_DEBUG("[build_submap_from_kfs_into] Enlarging 2D bbox");
         submap.bbox = *bbox;
     }
@@ -2055,8 +2122,13 @@ mp2p_icp::metric_map_t::Ptr SimplemapLoopClosure::impl_get_submap_local_map(cons
         THROW_EXCEPTION_FMT("no map bbox (!): %s", debugInfo.str().c_str());
     }
 
-    submap.bbox.min   = theBBox->min.cast<double>();
-    submap.bbox.max   = theBBox->max.cast<double>();
+    submap.bbox.min = theBBox->min.cast<double>();
+    submap.bbox.max = theBBox->max.cast<double>();
+    // Same as for boxes from the keyframe metadata:
+    if (enlarge_flat_bbox(submap.bbox))
+    {
+        MRPT_LOG_DEBUG("Enlarging 2D bbox");
+    }
     submap.bbox_ready = true;
 
     MRPT_LOG_DEBUG_STREAM("Done. Submap metric map: " << debugInfo.str());
