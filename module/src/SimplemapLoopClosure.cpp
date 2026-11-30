@@ -754,10 +754,13 @@ void SimplemapLoopClosure::process(mrpt::maps::CSimpleMap& sm)
 namespace
 {
 // The frame bounding box in a keyframe's metadata comment, if it has one.
-// Comments that are not a YAML map, or lack the keys, are skipped.
+// The comment labelled "metadata" is used; maps from before that label read
+// the first comment of any label. A comment that is not a YAML map, or lacks
+// the keys, gives no box.
 std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_metadata_bbox(
     const mrpt::obs::CSensoryFrame& sf)
 {
+    std::shared_ptr<const mrpt::obs::CObservationComment> metadata;
     for (const auto& obs : sf)
     {
         const auto oc = std::dynamic_pointer_cast<const mrpt::obs::CObservationComment>(obs);
@@ -765,24 +768,36 @@ std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_me
         {
             continue;
         }
-        mrpt::containers::yaml yml;
-        try
+        if (oc->sensorLabel == "metadata")
         {
-            yml = mrpt::containers::yaml::FromText(oc->text);
+            metadata = oc;
+            break;
         }
-        catch (const std::exception&)
+        if (!metadata)
         {
-            continue;
+            metadata = oc;
         }
-        if (!yml.isMap() || !yml.has("frame_bbox_min") || !yml.has("frame_bbox_max"))
-        {
-            continue;
-        }
-        return std::make_pair(
-            mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>()),
-            mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>()));
     }
-    return std::nullopt;
+    if (!metadata)
+    {
+        return std::nullopt;
+    }
+    mrpt::containers::yaml yml;
+    try
+    {
+        yml = mrpt::containers::yaml::FromText(metadata->text);
+    }
+    catch (const std::exception&)
+    {
+        return std::nullopt;
+    }
+    if (!yml.isMap() || !yml.has("frame_bbox_min") || !yml.has("frame_bbox_max"))
+    {
+        return std::nullopt;
+    }
+    return std::make_pair(
+        mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>()),
+        mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>()));
 }
 
 void make_pose_planar(mrpt::poses::CPose3D& p)
