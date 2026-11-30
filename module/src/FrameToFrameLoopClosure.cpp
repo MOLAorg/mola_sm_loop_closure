@@ -424,7 +424,6 @@ void FrameToFrameLoopClosure::initialize(const mrpt::containers::yaml& c)
             c, pts.pipeline, params_.threshold_sigma_initial, params_.threshold_sigma_final);
     }
 
-#if MP2P_ICP_HAS_LOG_FUNCTOR  // MP2P_ICP>=2.6.0
     //  Only generate log files for good ICP edges:
     params_.icp_parameters.functor_should_generate_debug_file =
         [this](const mp2p_icp::LogRecord& log) -> bool
@@ -432,7 +431,6 @@ void FrameToFrameLoopClosure::initialize(const mrpt::containers::yaml& c)
         return params_.icp_parameters.generateDebugFiles &&
                log.icpResult.quality >= params_.min_icp_goodness_to_save_icplog;
     };
-#endif
 
 #ifdef MOLA_HAS_KISS_MATCHER
     if (params_.use_kiss_matcher)
@@ -960,11 +958,7 @@ bool FrameToFrameLoopClosure::add_imu_gravity_factors()
 
     ASSERT_(state_.sm);
 
-#ifdef MOLA_GEOREFERENCING_HAS_NEW_IMU_API
     const auto imuFrames = mola::extract_imu_frames_from_sm(*state_.sm);
-#else
-    const auto imuFrames = mola::extract_imu_acc_frames_from_sm(*state_.sm);
-#endif
     if (imuFrames.frames.empty())
     {
         MRPT_LOG_WARN(
@@ -995,16 +989,12 @@ bool FrameToFrameLoopClosure::add_imu_gravity_factors()
     const std::size_t before = state_.graphFG.size();
     for (const auto& frame : imuFrames.frames)
     {
-#ifdef MOLA_GEOREFERENCING_HAS_NEW_IMU_API
         if (!frame.normalizedAcc)
         {
             continue;
         }
-        const auto& normalizedAcc = *frame.normalizedAcc;
-#else
-        const auto& normalizedAcc         = frame.normalizedAcc;
-#endif
-        const auto sensorOnVehicle = mrpt::gtsam_wrappers::toPose3(frame.sensorPoseOnVehicle);
+        const auto& normalizedAcc   = *frame.normalizedAcc;
+        const auto  sensorOnVehicle = mrpt::gtsam_wrappers::toPose3(frame.sensorPoseOnVehicle);
         state_.knownInlierFactorIndices.push_back(state_.graphFG.size());
         state_.graphFG.emplace_shared<mola::factors::MeasuredGravityFactor>(
             T(0), X(frame.kf_index), sensorOnVehicle, normalizedAcc, accNoise);
@@ -1103,7 +1093,7 @@ void FrameToFrameLoopClosure::add_manual_loop_closure_factors()
 #ifdef MOLA_HAS_KISS_MATCHER
         const bool hasGlobalRegistration = params_.global_registration != "none";
 #else
-        const bool  hasGlobalRegistration = params_.global_registration == "bev";
+        const bool hasGlobalRegistration = params_.global_registration == "bev";
 #endif
         if (hasGlobalRegistration)
         {
@@ -1151,7 +1141,7 @@ void FrameToFrameLoopClosure::add_manual_loop_closure_factors()
         auto factor = boost::make_shared<gtsam::BetweenFactor<gtsam::Pose3>>(
             X(fi), X(fj), deltaPose, edgeNoise);
 #else
-        auto        factor                = std::make_shared<gtsam::BetweenFactor<gtsam::Pose3>>(
+        auto       factor                = std::make_shared<gtsam::BetweenFactor<gtsam::Pose3>>(
             X(fi), X(fj), deltaPose, edgeNoise);
 #endif
         state_.graphFG += factor;
