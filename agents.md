@@ -83,8 +83,6 @@ MRPT is the `mrpt3` release: MRPT 3 is required, so tests against MRPT 2.x versi
 
 | Gate | Used in | Provided by | First version | Added | In all active distros |
 |---|---|---|---|---|---|
-| `MOLA_GEOREFERENCING_HAS_NEW_IMU_API` (`check_cxx_source_compiles` probe of `extract_imu_frames_from_sm()`) | `CMakeLists.txt`, `SimplemapLoopClosure.cpp`, `FrameToFrameLoopClosure.cpp` | mola_georeferencing | 3.0.0 | 2026-07-20 | yes: ready to remove |
-| `MP2P_ICP_HAS_LOG_FUNCTOR` (CMake `mp2p_icp_VERSION >= 2.6.0`) | `CMakeLists.txt`, `FrameToFrameLoopClosure.cpp` | mp2p_icp | 2.6.0 | 2026-04-14 | yes: ready to remove |
 | `MRPT_VERSION >= 0x030602` | `module/src/common/mrpt_gtsam_compat.h` | MRPT | 3.6.2 | 2026-11-06 | no: lyrical (3.3.1) |
 
 Not listed, as optional dependencies: `MOLA_HAS_KISS_MATCHER`, `MOLA_SM_LC_HAS_TBB`,
