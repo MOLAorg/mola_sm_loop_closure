@@ -2,6 +2,12 @@
 Changelog for package mola_sm_loop_closure
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Fix an exception building a submap from keyframes whose metadata lacks the frame bounding box (e.g. maps partitioned by other tools); the submap box falls back to the points. (`#39 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/39>`_)
+* Requires mola_georeferencing >= 3.0.0; build compatibility code for older mola_georeferencing and mp2p_icp versions removed. (`#40 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/40>`_)
+* Contributors: Jose Luis Blanco-Claraco
+
 1.5.1 (2026-11-22)
 ------------------
 * f2f GICP pipeline: point times relative to mid-sweep before the de-skew, matching the keyframe pose instants (`#38 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/38>`_).
