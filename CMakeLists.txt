@@ -200,6 +200,7 @@ mola_add_executable(
 
 # -----------------------
 # define tests:
+option(BUILD_TESTING "Build unit tests" ON)
 if(BUILD_TESTING)
   enable_testing()
   if (DETECTED_ROS2)
