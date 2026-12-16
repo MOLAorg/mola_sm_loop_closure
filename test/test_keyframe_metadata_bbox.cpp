@@ -69,6 +69,17 @@ TEST(KeyframeMetadataBbox, CommentOfAnyLabelInOlderMaps)
         "frame_bbox_min: '[-1.5 -2 -0.25]'\nframe_bbox_max: '[4 5.5 2]'\n", "comment"));
 }
 
+TEST(KeyframeMetadataBbox, MetadataLabelBeforeOtherComments)
+{
+    // Another comment first: the one labeled "metadata" is used.
+    auto sf         = frame_with_comment("just a comment", "comment");
+    auto md         = mrpt::obs::CObservationComment::Create();
+    md->sensorLabel = "metadata";
+    md->text        = "frame_bbox_min: '[-1.5 -2 -0.25]'\nframe_bbox_max: '[4 5.5 2]'\n";
+    sf.insert(md);
+    expect_box(sf);
+}
+
 TEST(KeyframeMetadataBbox, NoBox)
 {
     using mola::lc_common::keyframe_metadata_bbox;
