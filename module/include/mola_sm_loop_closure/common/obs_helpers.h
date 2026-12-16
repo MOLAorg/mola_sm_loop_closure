@@ -11,14 +11,25 @@
 */
 #pragma once
 
+#include <mrpt/math/TPoint3D.h>
 #include <mrpt/obs/CSensoryFrame.h>
 
 #include <optional>
+#include <utility>
 
 namespace mola::lc_common
 {
 bool frame_has_mapping_observations(const mrpt::obs::CSensoryFrame& sf);
 
 std::optional<mrpt::Clock::time_point> sf_timestamp(const mrpt::obs::CSensoryFrame& sf);
+
+/** The frame bounding box (min, max) in the metadata comment of a keyframe, if it
+ *  has one: the strings `frame_bbox_min` and `frame_bbox_max`, as "[x y z]". Some
+ *  maps hold them with single quotes around the vector, as "'[x y z]'": those are
+ *  read too. The comment labeled "metadata" is used; maps from before that label
+ *  give the first comment of any label. A comment that is not a YAML map, lacks
+ *  the keys, or has a malformed vector, gives no box. */
+std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_metadata_bbox(
+    const mrpt::obs::CSensoryFrame& sf);
 
 }  // namespace mola::lc_common
