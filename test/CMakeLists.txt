@@ -5,6 +5,8 @@ find_package(ament_cmake_gtest REQUIRED)
 # Pure unit tests, no datasets needed:
 ament_add_gtest(test_gnss_alignment_and_densify test_gnss_alignment_and_densify.cpp)
 target_link_libraries(test_gnss_alignment_and_densify ${PROJECT_NAME})
+ament_add_gtest(test_keyframe_metadata_bbox test_keyframe_metadata_bbox.cpp)
+target_link_libraries(test_keyframe_metadata_bbox ${PROJECT_NAME})
 find_package(mola_test_datasets)
 
 # Global registration: synthetic cases, plus the loop closure cases of

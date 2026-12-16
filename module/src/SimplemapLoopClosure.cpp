@@ -745,53 +745,6 @@ void SimplemapLoopClosure::process(mrpt::maps::CSimpleMap& sm)
 
 namespace
 {
-// The frame bounding box in a keyframe's metadata comment, if it has one.
-// The comment labelled "metadata" is used; maps from before that label read
-// the first comment of any label. A comment that is not a YAML map, or lacks
-// the keys, gives no box.
-std::optional<std::pair<mrpt::math::TPoint3D, mrpt::math::TPoint3D>> keyframe_metadata_bbox(
-    const mrpt::obs::CSensoryFrame& sf)
-{
-    std::shared_ptr<const mrpt::obs::CObservationComment> metadata;
-    for (const auto& obs : sf)
-    {
-        const auto oc = std::dynamic_pointer_cast<const mrpt::obs::CObservationComment>(obs);
-        if (!oc)
-        {
-            continue;
-        }
-        if (oc->sensorLabel == "metadata")
-        {
-            metadata = oc;
-            break;
-        }
-        if (!metadata)
-        {
-            metadata = oc;
-        }
-    }
-    if (!metadata)
-    {
-        return std::nullopt;
-    }
-    mrpt::containers::yaml yml;
-    try
-    {
-        yml = mrpt::containers::yaml::FromText(metadata->text);
-    }
-    catch (const std::exception&)
-    {
-        return std::nullopt;
-    }
-    if (!yml.isMap() || !yml.has("frame_bbox_min") || !yml.has("frame_bbox_max"))
-    {
-        return std::nullopt;
-    }
-    return std::make_pair(
-        mrpt::math::TPoint3D::FromString(yml["frame_bbox_min"].as<std::string>()),
-        mrpt::math::TPoint3D::FromString(yml["frame_bbox_max"].as<std::string>()));
-}
-
 // Boxes of 2D LiDAR maps have no height: give them some, so they can overlap.
 // Returns true if the box was enlarged.
 bool enlarge_flat_bbox(mrpt::math::TBoundingBox& bbox)
@@ -867,7 +820,7 @@ void SimplemapLoopClosure::build_submap_from_kfs_into(
 
         // process metadata as embedded YAML "observation". The bounding box is
         // optional: keyframe metadata may hold only other keys.
-        if (const auto frameBbox = keyframe_metadata_bbox(*sf); frameBbox)
+        if (const auto frameBbox = lc_common::keyframe_metadata_bbox(*sf); frameBbox)
         {
             const auto& [pMin, pMax] = *frameBbox;
 
