@@ -83,10 +83,12 @@ mola_add_library(
     mrpt::mrpt_viz
 #	PRIVATE_LINK_LIBRARIES
   CMAKE_DEPENDENCIES
+    GTSAM
     mola_georeferencing
     mola_gtsam_factors
     mola_pose_list
     mola_relocalization
+    mola_yaml
     mp2p_icp
     mp2p_icp_filters
     mrpt_maps
