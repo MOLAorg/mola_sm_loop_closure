@@ -2,8 +2,8 @@
 Changelog for package mola_sm_loop_closure
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+1.5.3 (2026-12-29)
+------------------
 * Merge pull request `#43 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/43>`_ from MOLAorg/fix/config-dependencies
   Installed config: find GTSAM and mola_yaml, linked publicly
 * Merge pull request `#42 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/42>`_ from MOLAorg/fix/bbox-metadata-quotes
