@@ -2,6 +2,16 @@
 Changelog for package mola_sm_loop_closure
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Merge pull request `#43 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/43>`_ from MOLAorg/fix/config-dependencies
+  Installed config: find GTSAM and mola_yaml, linked publicly
+* Merge pull request `#42 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/42>`_ from MOLAorg/fix/bbox-metadata-quotes
+  Read keyframe bounding boxes with single quotes inside the string
+* Merge pull request `#41 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/41>`_ from MOLAorg/fix/respect-build-testing
+  Define the BUILD_TESTING option
+* Contributors: Jose Luis Blanco-Claraco
+
 1.5.2 (2026-12-01)
 ------------------
 * Fix an exception building a submap from keyframes whose metadata lacks the frame bounding box (e.g. maps partitioned by other tools); the submap box falls back to the points. (`#39 <https://github.com/MOLAorg/mola_sm_loop_closure/issues/39>`_)
