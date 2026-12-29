@@ -68,7 +68,6 @@
 #include <gtsam/nonlinear/Values.h>
 #include <gtsam/nonlinear/expressions.h>
 #include <gtsam/slam/BetweenFactor.h>
-#include <gtsam/slam/expressions.h>
 
 using namespace mola;
 
